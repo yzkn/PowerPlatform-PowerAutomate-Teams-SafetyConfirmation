@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<EntityRelationships xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <EntityRelationship Name="business_unit_ya_cardtemplate" />
+  <EntityRelationship Name="business_unit_ya_inohanauser" />
+  <EntityRelationship Name="business_unit_ya_report" />
+  <EntityRelationship Name="lk_ya_cardtemplate_createdby" />
+  <EntityRelationship Name="lk_ya_cardtemplate_modifiedby" />
+  <EntityRelationship Name="lk_ya_inohanauser_createdby" />
+  <EntityRelationship Name="lk_ya_inohanauser_modifiedby" />
+  <EntityRelationship Name="lk_ya_report_createdby" />
+  <EntityRelationship Name="lk_ya_report_modifiedby" />
+  <EntityRelationship Name="owner_ya_cardtemplate" />
+  <EntityRelationship Name="owner_ya_inohanauser" />
+  <EntityRelationship Name="owner_ya_report" />
+  <EntityRelationship Name="team_ya_cardtemplate" />
+  <EntityRelationship Name="team_ya_inohanauser" />
+  <EntityRelationship Name="team_ya_report" />
+  <EntityRelationship Name="user_ya_cardtemplate" />
+  <EntityRelationship Name="user_ya_inohanauser" />
+  <EntityRelationship Name="user_ya_report" />
+  <EntityRelationship Name="ya_report_ya_disaster_ya_disaster" />
+</EntityRelationships>

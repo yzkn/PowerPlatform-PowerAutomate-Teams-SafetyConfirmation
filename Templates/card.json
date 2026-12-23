@@ -1,0 +1,31 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.4",
+  "body": [
+    { "type": "TextBlock", "text": "安否を報告してください。", "size": "Large", "weight": "Bolder", "wrap": true },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "発生時刻", "value": "{{発生時刻}}" },
+        { "title": "震源地", "value": "{{震源地}}" },
+        { "title": "最大震度", "value": "{{最大震度}}" }
+      ]
+    },
+    { "type": "TextBlock", "text": "[地震情報を開く]({{地震情報URL}})", "wrap": true },
+    {
+      "type": "Input.ChoiceSet", "id": "self", "label": "本人の状態", "isRequired": true, "errorMessage": "本人の状態を選択してください。",
+      "choices": [ { "title": "無事", "value": "無事" }, { "title": "軽症", "value": "軽症" }, { "title": "重症", "value": "重症" } ]
+    },
+    {
+      "type": "Input.ChoiceSet", "id": "house", "label": "自宅の状態", "isRequired": true, "errorMessage": "自宅の状態を選択してください。",
+      "choices": [ { "title": "被害なし", "value": "被害なし" }, { "title": "一部損壊", "value": "一部損壊" }, { "title": "半壊", "value": "半壊" }, { "title": "全壊", "value": "全壊" } ]
+    },
+    {
+      "type": "Input.ChoiceSet", "id": "can_attend", "label": "出社可否", "isRequired": true, "errorMessage": "出社できるかどうかを選択してください。",
+      "choices": [ { "title": "可", "value": "可" }, { "title": "不可", "value": "不可" } ]
+    },
+    { "type": "Input.Text", "id": "details", "label": "詳細", "isMultiline": true, "maxLength": 1000 }
+  ],
+  "actions": [ { "type": "Action.Submit", "title": "報告する" } ]
+}

@@ -1,0 +1,407 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedcommondataserviceforapps_d04e4"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_teams": {
+        "runtimeSource": "invoker",
+        "connection": {
+          "connectionReferenceLogicalName": "ya_sharedteams_b9654"
+        },
+        "api": {
+          "name": "shared_teams"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "metadata": {
+            "operationMetadataId": "f72caa25-a544-44f8-b841-ddfec7ae8da4"
+          },
+          "type": "Request",
+          "kind": "Button",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "発生時刻",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "例: 2022年04月04日 03時45分頃",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_1": {
+                  "title": "震源地",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "例: 宮城県南部",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_2": {
+                  "title": "最大震度",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "例: 震度1",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_3": {
+                  "title": "地震情報URL",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "地震情報のページの URL",
+                  "x-ms-content-hint": "TEXT"
+                }
+              },
+              "required": [
+                "text",
+                "text_1",
+                "text_2",
+                "text_3"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "テンプレート一覧": {
+          "runAfter": {},
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "ya_cardtemplates",
+              "$select": "ya_message,ya_updatemessage",
+              "$filter": "ya_name eq 'card' and statecode eq 0",
+              "$top": 1
+            },
+            "authentication": {
+              "type": "Raw",
+              "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+            }
+          }
+        },
+        "テンプレートの確認": {
+          "runAfter": {
+            "テンプレート一覧": [
+              "Succeeded"
+            ]
+          },
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@empty(first(outputs('テンプレート一覧')?['body/value'])?['ya_message'])",
+              true
+            ]
+          },
+          "actions": {
+            "終了する_テンプレートなし": {
+              "runAfter": {},
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "message": "CardTemplate テーブルに、Name が card で Message が空でない行がありません。カードは送信していません。"
+                }
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          }
+        },
+        "ユーザー一覧": {
+          "runAfter": {
+            "テンプレートの確認": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "ListRecords",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "ya_inohanausers",
+              "$select": "ya_email",
+              "$filter": "ya_email ne '' and statecode eq 0"
+            },
+            "authentication": {
+              "type": "Raw",
+              "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+            }
+          },
+          "runtimeConfiguration": {
+            "paginationPolicy": {
+              "minimumItemCount": 100000
+            }
+          }
+        },
+        "ユーザーの確認": {
+          "runAfter": {
+            "ユーザー一覧": [
+              "Succeeded"
+            ]
+          },
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@length(outputs('ユーザー一覧')?['body/value'])",
+              0
+            ]
+          },
+          "actions": {
+            "終了する_ユーザーなし": {
+              "runAfter": {},
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "message": "InohanaUser テーブルに、送信先のユーザーがいません。カードは送信していません。"
+                }
+              }
+            }
+          },
+          "else": {
+            "actions": {}
+          }
+        },
+        "カードの内容": {
+          "runAfter": {
+            "ユーザーの確認": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "@replace(replace(replace(replace(coalesce(first(outputs('テンプレート一覧')?['body/value'])?['ya_message'], ''), '{{発生時刻}}', replace(replace(replace(replace(triggerBody()?['text'], '\\', '\\\\'), '\"', '\\\"'), decodeUriComponent('%0D'), ''), decodeUriComponent('%0A'), '\\n')), '{{震源地}}', replace(replace(replace(replace(triggerBody()?['text_1'], '\\', '\\\\'), '\"', '\\\"'), decodeUriComponent('%0D'), ''), decodeUriComponent('%0A'), '\\n')), '{{最大震度}}', replace(replace(replace(replace(triggerBody()?['text_2'], '\\', '\\\\'), '\"', '\\\"'), decodeUriComponent('%0D'), ''), decodeUriComponent('%0A'), '\\n')), '{{地震情報URL}}', replace(replace(replace(replace(triggerBody()?['text_3'], '\\', '\\\\'), '\"', '\\\"'), decodeUriComponent('%0D'), ''), decodeUriComponent('%0A'), '\\n'))"
+        },
+        "回答後のメッセージ": {
+          "runAfter": {
+            "カードの内容": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "@replace(replace(replace(replace(coalesce(first(outputs('テンプレート一覧')?['body/value'])?['ya_updatemessage'], ''), '{{発生時刻}}', triggerBody()?['text']), '{{震源地}}', triggerBody()?['text_1']), '{{最大震度}}', triggerBody()?['text_2']), '{{地震情報URL}}', triggerBody()?['text_3'])"
+        },
+        "発災情報を追加する": {
+          "runAfter": {
+            "回答後のメッセージ": [
+              "Succeeded"
+            ]
+          },
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "CreateRecord",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "entityName": "ya_disasters",
+              "item/ya_name": "@{triggerBody()?['text']} @{triggerBody()?['text_1']}",
+              "item/ya_occurredat": "@triggerBody()?['text']",
+              "item/ya_epicenter": "@triggerBody()?['text_1']",
+              "item/ya_intensity": "@triggerBody()?['text_2']",
+              "item/ya_url": "@triggerBody()?['text_3']"
+            },
+            "authentication": {
+              "type": "Raw",
+              "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+            }
+          }
+        },
+        "Apply_to_each": {
+          "runAfter": {
+            "発災情報を追加する": [
+              "Succeeded"
+            ]
+          },
+          "type": "Foreach",
+          "foreach": "@outputs('ユーザー一覧')?['body/value']",
+          "runtimeConfiguration": {
+            "concurrency": {
+              "repetitions": 50
+            }
+          },
+          "actions": {
+            "未回答の行を追加する": {
+              "runAfter": {},
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "CreateRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "ya_reports",
+                  "item/ya_id": "@items('Apply_to_each')?['ya_email']",
+                  "item/ya_email": "@items('Apply_to_each')?['ya_email']",
+                  "item/ya_status": 100000000,
+                  "item/ya_disaster@odata.bind": "ya_disasters(@{outputs('発災情報を追加する')?['body/ya_disasterid']})"
+                },
+                "authentication": {
+                  "type": "Raw",
+                  "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                }
+              }
+            },
+            "アダプティブ_カードを投稿して応答を待機する": {
+              "runAfter": {
+                "未回答の行を追加する": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnectionWebhook",
+              "limit": {
+                "timeout": "PT24H"
+              },
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_teams",
+                  "operationId": "PostCardAndWaitForResponse",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_teams"
+                },
+                "parameters": {
+                  "poster": "Flow bot",
+                  "location": "Chat with Flow bot",
+                  "body/body/messageBody": "@outputs('カードの内容')",
+                  "body/body/updateMessage": "@outputs('回答後のメッセージ')",
+                  "body/body/recipient/to": "@{items('Apply_to_each')?['ya_email']};"
+                },
+                "authentication": {
+                  "type": "Raw",
+                  "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                }
+              }
+            },
+            "回答を記録する": {
+              "runAfter": {
+                "アダプティブ_カードを投稿して応答を待機する": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateOnlyRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "ya_reports",
+                  "recordId": "@outputs('未回答の行を追加する')?['body/ya_reportid']",
+                  "item/ya_status": 100000001,
+                  "item/ya_self": "@outputs('アダプティブ_カードを投稿して応答を待機する')?['body/data/self']",
+                  "item/ya_house": "@outputs('アダプティブ_カードを投稿して応答を待機する')?['body/data/house']",
+                  "item/ya_canattend": "@outputs('アダプティブ_カードを投稿して応答を待機する')?['body/data/can_attend']",
+                  "item/ya_details": "@outputs('アダプティブ_カードを投稿して応答を待機する')?['body/data/details']",
+                  "item/ya_respondedon": "@utcNow()"
+                },
+                "authentication": {
+                  "type": "Raw",
+                  "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                }
+              }
+            },
+            "期限切れを記録する": {
+              "runAfter": {
+                "アダプティブ_カードを投稿して応答を待機する": [
+                  "TimedOut"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateOnlyRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "ya_reports",
+                  "recordId": "@outputs('未回答の行を追加する')?['body/ya_reportid']",
+                  "item/ya_status": 100000002
+                },
+                "authentication": {
+                  "type": "Raw",
+                  "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                }
+              }
+            },
+            "送信失敗を記録する": {
+              "runAfter": {
+                "アダプティブ_カードを投稿して応答を待機する": [
+                  "Failed"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateOnlyRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "ya_reports",
+                  "recordId": "@outputs('未回答の行を追加する')?['body/ya_reportid']",
+                  "item/ya_status": 100000003
+                },
+                "authentication": {
+                  "type": "Raw",
+                  "value": "@json(decodeBase64(triggerOutputs().headers['X-MS-APIM-Tokens']))['$ConnectionKey']"
+                }
+              }
+            },
+            "記録の完了": {
+              "runAfter": {
+                "回答を記録する": [
+                  "Succeeded",
+                  "Skipped"
+                ],
+                "期限切れを記録する": [
+                  "Succeeded",
+                  "Skipped"
+                ],
+                "送信失敗を記録する": [
+                  "Succeeded",
+                  "Skipped"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@items('Apply_to_each')?['ya_email']"
+            }
+          }
+        }
+      },
+      "outputs": {}
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}
